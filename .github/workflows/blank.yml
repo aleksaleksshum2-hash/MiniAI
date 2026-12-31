@@ -3,38 +3,48 @@ name: MiniAI5 APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v5
+      - name: Set up Java
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
-      - name: Install Android SDK packages
-        run: |
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-          yes | sdkmanager --licenses
-
-      - name: Extract project
-        run: unzip -o MiniAI5_GitHub_Build.zip -d .
+      - name: Install Android packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build APK
         run: |
-          cd MiniAI5_Android_Project
-          gradle --no-daemon assembleDebug
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          elif [ -f MiniAI5_Android_Project/gradlew ]; then
+            cd MiniAI5_Android_Project
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          else
+            echo "Gradle project not found!"
+            find . -maxdepth 3 -name build.gradle -o -name settings.gradle
+            exit 1
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: MiniAI5-APK
-          path: MiniAI5_Android_Project/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+          path: '**/build/outputs/apk/debug/*.apk'
