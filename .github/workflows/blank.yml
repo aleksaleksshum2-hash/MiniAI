@@ -1,4 +1,4 @@
-name: MiniAI5 APK
+name: MiniAI5 APK Build
 
 on:
   workflow_dispatch:
@@ -11,40 +11,68 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java
-        uses: actions/setup-java@v5
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools'
 
-      - name: Install Android packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Unpack ZIP
+        run: |
+          ZIP_FILE="MiniAI5_GitHub_Build (1).zip"
+
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "ZIP archive not found!"
+            ls -la
+            exit 1
+          fi
+
+          mkdir extracted
+          unzip -q "$ZIP_FILE" -d extracted
+          echo "ZIP extracted successfully"
+          find extracted -maxdepth 3 -type f | head -100
+
+      - name: Find Android Gradle project
+        run: |
+          PROJECT_DIR=$(find extracted -type f \( -name "settings.gradle" -o -name "settings.gradle.kts" \) -printf '%h\n' | head -1)
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: Gradle project not found inside ZIP!"
+            echo "ZIP must contain settings.gradle or settings.gradle.kts"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Found project: $PROJECT_DIR"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
       - name: Build APK
         run: |
+          cd "$PROJECT_DIR"
+
           if [ -f gradlew ]; then
             chmod +x gradlew
-            ./gradlew assembleDebug
-          elif [ -f MiniAI5_Android_Project/gradlew ]; then
-            cd MiniAI5_Android_Project
-            chmod +x gradlew
-            ./gradlew assembleDebug
+            ./gradlew --no-daemon assembleDebug
           else
-            echo "Gradle project not found!"
-            find . -maxdepth 3 -name build.gradle -o -name settings.gradle
-            exit 1
+            gradle --no-daemon assembleDebug
           fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: MiniAI5-APK
-          path: '**/build/outputs/apk/debug/*.apk'
+          name: MiniAI5-debug-apk
+          path: extracted/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
