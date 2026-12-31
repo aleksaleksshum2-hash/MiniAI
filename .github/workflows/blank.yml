@@ -27,21 +27,20 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android SDK and NDK
+      - name: Install Android SDK, NDK and CMake
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools" "ndk;29.0.13599879"
+          sdkmanager "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "platform-tools" \
+            "ndk;29.0.13599879" \
+            "cmake;3.31.6"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Check Android project
-        run: |
-          ls -la llama.cpp/examples/llama.android
-          find llama.cpp/examples/llama.android -maxdepth 3 -type f | head -100
-
-      - name: Build APK
+      - name: Build Android APK
         run: |
           cd llama.cpp/examples/llama.android
 
