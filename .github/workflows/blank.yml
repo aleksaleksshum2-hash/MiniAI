@@ -1,4 +1,4 @@
-name: MiniAI5 APK Build
+name: MiniAI5 Real llama.cpp APK
 
 on:
   workflow_dispatch:
@@ -11,8 +11,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout llama.cpp
         uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: master
+          path: llama.cpp
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -23,45 +27,23 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
-
-      - name: Unpack ZIP
+      - name: Install Android SDK and NDK
         run: |
-          ZIP_FILE="MiniAI5_GitHub_Build (1).zip"
-
-          if [ ! -f "$ZIP_FILE" ]; then
-            echo "ZIP archive not found!"
-            ls -la
-            exit 1
-          fi
-
-          mkdir extracted
-          unzip -q "$ZIP_FILE" -d extracted
-          echo "ZIP extracted successfully"
-          find extracted -maxdepth 3 -type f | head -100
-
-      - name: Find Android Gradle project
-        run: |
-          PROJECT_DIR=$(find extracted -type f \( -name "settings.gradle" -o -name "settings.gradle.kts" \) -printf '%h\n' | head -1)
-
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: Gradle project not found inside ZIP!"
-            echo "ZIP must contain settings.gradle or settings.gradle.kts"
-            exit 1
-          fi
-
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Found project: $PROJECT_DIR"
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools" "ndk;29.0.13599879"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
+      - name: Check Android project
+        run: |
+          ls -la llama.cpp/examples/llama.android
+          find llama.cpp/examples/llama.android -maxdepth 3 -type f | head -100
+
       - name: Build APK
         run: |
-          cd "$PROJECT_DIR"
+          cd llama.cpp/examples/llama.android
 
           if [ -f gradlew ]; then
             chmod +x gradlew
@@ -73,6 +55,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: MiniAI5-debug-apk
-          path: extracted/**/build/outputs/apk/debug/*.apk
+          name: MiniAI5-llama-cpp-APK
+          path: llama.cpp/examples/llama.android/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
